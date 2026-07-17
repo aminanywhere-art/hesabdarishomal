@@ -1,0 +1,6 @@
+{
+  "name": "حسابداری ساده",
+  "description": "یک نرم‌افزار حسابداری بسیار ساده برای مغازه‌داران بدون نیاز به دانش حسابداری",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

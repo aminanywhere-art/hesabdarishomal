@@ -1,0 +1,271 @@
+                      ))}
+                      <button onClick={() => {
+                        if (ledgerCard) {
+                          setLedgerCard(null);
+                        } else {
+                          const prev = drillPath.slice(0, -1);
+                          setDrillPath(prev);
+                          if(prev.length === 0) setTrialLevel('group');
+                          else setTrialLevel(prev[prev.length-1].level === 'group' ? 'ledger' : prev[prev.length-1].level === 'ledger' ? 'moein' : 'tafsili');
+                        }
+                      }} className="mr-auto text-red-500 hover:bg-red-50 px-2 py-1 rounded font-bold transition-colors">بازگشت ⮌</button>
+                    </div>
+                  )}
+                  {!ledgerCard ? (
+                  <table className="w-full text-right border-collapse text-sm">
+                    <thead className="sticky top-0 bg-slate-100 shadow-sm z-10">
+                      <tr>
+                        <th className="border border-slate-200 p-2.5 text-slate-700 font-bold w-20 text-center">کد</th>
+                        <th className="border border-slate-200 p-2.5 text-slate-700 font-bold">عنوان حساب</th>
+                        <th className="border border-slate-200 p-2.5 text-slate-700 font-bold text-left bg-red-50/50">گردش بدهکار</th>
+                        <th className="border border-slate-200 p-2.5 text-slate-700 font-bold text-left bg-green-50/50">گردش بستانکار</th>
+                        <th className="border border-slate-200 p-2.5 text-slate-700 font-bold text-left bg-red-100/50">مانده بدهکار</th>
+                        <th className="border border-slate-200 p-2.5 text-slate-700 font-bold text-left bg-green-100/50">مانده بستانکار</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(() => {
+                        let rows: any[] = [];
+                        const allTxs = db?.transactions || [];
+                        const txs = allTxs.filter(t => {
+                          if (filterStartDate && t.date < filterStartDate) return false;
+                          if (filterEndDate && t.date > filterEndDate) return false;
+                          return true;
+                        });
+
+                        // Help function to map built-in groupId to our string keys
+                        const mapGroupId = (id: any) => {
+                          const mapping: any = { 1: 'asset', 2: 'liability', 3: 'equity', 4: 'income', 5: 'expense' };
+                          return mapping[Number(id)] || 'asset';
+                        };
+
+                        if (trialLevel === 'group') {
+                          ['asset', 'liability', 'equity', 'income', 'expense'].forEach(groupId => {
+                            const groupNames: any = { 'asset': 'دارایی‌ها', 'liability': 'بدهی‌ها', 'equity': 'سرمایه', 'income': 'درآمدها', 'expense': 'هزینه‌ها' };
+                            
+                            // Custom accounts in this group
+                            const customInGroup = (db?.customAccounts || []).filter((a: any) => a.rootCategory === groupId);
+                            
+                            // Built-in accounts in this group
+                            const builtinLedgers = (db?.ledgers || []).filter(l => mapGroupId(l.groupId) === groupId);
+                            const builtinSubs = (db?.subsidiaries || []).filter(s => builtinLedgers.some(l => l.id === s.ledgerId));
+                            const builtinTafs = (db?.tafsilis || []).filter(t => builtinSubs.some(s => s.id === t.subsidiaryId));
+
+                            const allAccountIdsInGroup = new Set([
+                              ...customInGroup.map((a: any) => String(a.id)),
+                              ...builtinLedgers.map(a => String(a.id)),
+                              ...builtinSubs.map(a => String(a.id)),
+                              ...builtinTafs.map(a => String(a.id))
+                            ]);
+                            
+                            let deb = 0; let cred = 0;
+                            txs.forEach(tx => {
+                              if (tx.type === 'journal' && tx.rows) {
+                                tx.rows.forEach(r => {
+                                  if (allAccountIdsInGroup.has(String(r.accountId))) {
+                                    deb += Number(r.debit || 0);
+                                    cred += Number(r.credit || 0);
+                                  }
+                                });
+                              } else {
+                                if (allAccountIdsInGroup.has(String(tx.debitAccountId))) deb += Number(tx.amount);
+                                if (allAccountIdsInGroup.has(String(tx.creditAccountId))) cred += Number(tx.amount);
+                              }
+                            });
+                            
+                            let balDeb = deb > cred ? deb - cred : 0;
+                            let balCred = cred > deb ? cred - deb : 0;
+                            rows.push({ id: groupId, code: '-', name: groupNames[groupId], deb, cred, balDeb, balCred });
+                          });
+                        }
+                        else if (trialLevel === 'ledger') {
+                          let customKols = (db?.customAccounts || []).filter((a: any) => a.level === 'kol');
+                          let builtinLedgers = db?.ledgers || [];
+                          
+                          const groupFilter = drillPath.find(p => p.level === 'group');
+                          if (groupFilter) {
+                            customKols = customKols.filter((a: any) => a.rootCategory === groupFilter.id);
+                            builtinLedgers = builtinLedgers.filter(l => mapGroupId(l.groupId) === groupFilter.id);
+                          }
+
+                          // Process Custom Kols
+                          customKols.forEach((kol: any) => {
+                            let deb = 0; let cred = 0;
+                            const allUnderKol = (db?.customAccounts || []).filter((a: any) => a.id === kol.id || a.parentId === kol.id || (a.level === 'tafsili' && (db?.customAccounts || []).find((p: any) => p.id === a.parentId)?.parentId === kol.id));
+                            const ids = new Set(allUnderKol.map((a: any) => String(a.id)));
+                            
+                            txs.forEach(tx => {
+                              if (tx.type === 'journal' && tx.rows) {
+                                tx.rows.forEach(r => {
+                                  if (ids.has(String(r.accountId))) {
+                                    deb += Number(r.debit || 0);
+                                    cred += Number(r.credit || 0);
+                                  }
+                                });
+                              } else {
+                                if (ids.has(String(tx.debitAccountId))) deb += Number(tx.amount);
+                                if (ids.has(String(tx.creditAccountId))) cred += Number(tx.amount);
+                              }
+                            });
+                            
+                            let balDeb = deb > cred ? deb - cred : 0;
+                              let balCred = cred > deb ? cred - deb : 0;
+                              rows.push({ id: kol.id, code: '-', name: kol.name, deb, cred, balDeb, balCred });
+                          });
+
+                          // Process Built-in Ledgers
+                          builtinLedgers.forEach(ledger => {
+                            let deb = 0; let cred = 0;
+                            const subs = (db?.subsidiaries || []).filter(s => s.ledgerId === ledger.id);
+                            const tafs = (db?.tafsilis || []).filter(t => subs.some(s => s.id === t.subsidiaryId));
+                            
+                            const ids = new Set([
+                              String(ledger.id),
+                              ...subs.map(a => String(a.id)),
+                              ...tafs.map(a => String(a.id))
+                            ]);
+                            
+                            txs.forEach(tx => {
+                              if (tx.type === 'journal' && tx.rows) {
+                                tx.rows.forEach(r => {
+                                  if (ids.has(String(r.accountId))) {
+                                    deb += Number(r.debit || 0);
+                                    cred += Number(r.credit || 0);
+                                  }
+                                });
+                              } else {
+                                if (ids.has(String(tx.debitAccountId))) deb += Number(tx.amount);
+                                if (ids.has(String(tx.creditAccountId))) cred += Number(tx.amount);
+                              }
+                            });
+                            
+                            let balDeb = deb > cred ? deb - cred : 0;
+                              let balCred = cred > deb ? cred - deb : 0;
+                              rows.push({ id: ledger.id, code: ledger.code || '-', name: ledger.name, deb, cred, balDeb, balCred });
+                          });
+                        } 
+                        else if (trialLevel === 'moein') {
+                          let customMoeins = (db?.customAccounts || []).filter((a: any) => a.level === 'moein');
+                          let builtinSubs = db?.subsidiaries || [];
+                          
+                          const ledgerFilter = drillPath.find(p => p.level === 'ledger');
+                          if (ledgerFilter) {
+                            customMoeins = customMoeins.filter((a: any) => String(a.parentId) === String(ledgerFilter.id));
+                            builtinSubs = builtinSubs.filter(s => String(s.ledgerId) === String(ledgerFilter.id));
+                          }
+                          
+                          // Process Custom Moeins
+                          customMoeins.forEach((moein: any) => {
+                            let deb = 0; let cred = 0;
+                            const allUnderMoein = (db?.customAccounts || []).filter((a: any) => a.id === moein.id || a.parentId === moein.id);
+                            const ids = new Set(allUnderMoein.map((a: any) => String(a.id)));
+                            
+                            txs.forEach(tx => {
+                              if (tx.type === 'journal' && tx.rows) {
+                                tx.rows.forEach(r => {
+                                  if (ids.has(String(r.accountId))) {
+                                    deb += Number(r.debit || 0);
+                                    cred += Number(r.credit || 0);
+                                  }
+                                });
+                              } else {
+                                if (ids.has(String(tx.debitAccountId))) deb += Number(tx.amount);
+                                if (ids.has(String(tx.creditAccountId))) cred += Number(tx.amount);
+                              }
+                            });
+                            let balDeb = deb > cred ? deb - cred : 0;
+                              let balCred = cred > deb ? cred - deb : 0;
+                              rows.push({ id: moein.id, code: '-', name: moein.name, deb, cred, balDeb, balCred });
+                          });
+
+                          // Process Built-in Subsidiaries
+                          builtinSubs.forEach(sub => {
+                            let deb = 0; let cred = 0;
+                            const tafs = (db?.tafsilis || []).filter(t => String(t.subsidiaryId) === String(sub.id));
+                            const ids = new Set([
+                              String(sub.id),
+                              ...tafs.map(a => String(a.id))
+                            ]);
+                            
+                            txs.forEach(tx => {
+                              if (tx.type === 'journal' && tx.rows) {
+                                tx.rows.forEach(r => {
+                                  if (ids.has(String(r.accountId))) {
+                                    deb += Number(r.debit || 0);
+                                    cred += Number(r.credit || 0);
+                                  }
+                                });
+                              } else {
+                                if (ids.has(String(tx.debitAccountId))) deb += Number(tx.amount);
+                                if (ids.has(String(tx.creditAccountId))) cred += Number(tx.amount);
+                              }
+                            });
+                            let balDeb = deb > cred ? deb - cred : 0;
+                              let balCred = cred > deb ? cred - deb : 0;
+                              rows.push({ id: sub.id, code: sub.code || '-', name: sub.name, deb, cred, balDeb, balCred });
+                          });
+                        }
+                        else if (trialLevel === 'tafsili') {
+                          let customTafs = (db?.customAccounts || []).filter((a: any) => a.level === 'tafsili');
+                          let builtinTafs = db?.tafsilis || [];
+                          
+                          const moeinFilter = drillPath.find(p => p.level === 'moein');
+                          if (moeinFilter) {
+                            customTafs = customTafs.filter((a: any) => String(a.parentId) === String(moeinFilter.id));
+                            builtinTafs = builtinTafs.filter(t => String(t.subsidiaryId) === String(moeinFilter.id));
+                          }
+                          
+                          // Process Custom Tafs
+                          customTafs.forEach((taf: any) => {
+                            let deb = 0; let cred = 0;
+                            txs.forEach(tx => {
+                              if (tx.type === 'journal' && tx.rows) {
+                                tx.rows.forEach(r => {
+                                  if (String(r.accountId) === String(taf.id)) {
+                                    deb += Number(r.debit || 0);
+                                    cred += Number(r.credit || 0);
+                                  }
+                                });
+                              } else {
+                                if (String(tx.debitAccountId) === String(taf.id)) deb += Number(tx.amount);
+                                if (String(tx.creditAccountId) === String(taf.id)) cred += Number(tx.amount);
+                              }
+                            });
+                            let balDeb = deb > cred ? deb - cred : 0;
+                              let balCred = cred > deb ? cred - deb : 0;
+                              rows.push({ id: taf.id, code: '-', name: taf.name, deb, cred, balDeb, balCred });
+                          });
+
+                          // Process Built-in Tafs
+                          builtinTafs.forEach(taf => {
+                            let deb = 0; let cred = 0;
+                            txs.forEach(tx => {
+                              if (tx.type === 'journal' && tx.rows) {
+                                tx.rows.forEach(r => {
+                                  if (String(r.accountId) === String(taf.id)) {
+                                    deb += Number(r.debit || 0);
+                                    cred += Number(r.credit || 0);
+                                  }
+                                });
+                              } else {
+                                if (String(tx.debitAccountId) === String(taf.id)) deb += Number(tx.amount);
+                                if (String(tx.creditAccountId) === String(taf.id)) cred += Number(tx.amount);
+                              }
+                            });
+                            let balDeb = deb > cred ? deb - cred : 0;
+                              let balCred = cred > deb ? cred - deb : 0;
+                              rows.push({ id: taf.id, code: '-', name: taf.name, deb, cred, balDeb, balCred });
+                          });
+                        }
+
+                        // رندر کردن سطرها
+                        return rows.length > 0 ? rows.map((row, i) => (
+                          <tr 
+                            key={i} 
+                            className="border-b border-slate-100 hover:bg-blue-50 transition-colors cursor-pointer"
+                            onClick={() => {
+                              if (trialLevel === 'group') {
+                                setDrillPath([...drillPath, {level: 'group', id: row.id, name: row.name}]);
+                                setTrialLevel('ledger');
+                              } else if (trialLevel === 'ledger') {
+                                setDrillPath([...drillPath, {level: 'ledger', id: row.id, name: row.name}]);

@@ -1,0 +1,171 @@
+                <h2 className="font-bold text-slate-800 text-sm md:text-base flex items-center gap-2">
+                  <FolderOpen className="w-5 h-5 text-blue-600" />
+                  لیست درختواره حساب‌ها
+                </h2>
+                <span className="text-[10px] bg-white border border-slate-200 text-slate-500 px-3 py-1 rounded-full font-bold shadow-sm">
+                  بروزرسانی لحظه‌ای
+                </span>
+              </div>
+              <div className="flex flex-col gap-4" id="accountsTree">
+                <div className="space-y-4">
+                  {[1, 2, 3, 4, 5].map(groupId => {
+                    const groupNames = { 1: 'دارایی ها', 2: 'بدهی ها', 3: 'سرمایه', 4: 'درآمدها', 5: 'هزینه ها' };
+                    const groupLedgers = (db?.ledgers || []).filter(l => Number(l.groupId) === groupId);
+                    if (groupLedgers.length === 0) return null;
+
+                    return (
+                      <details key={groupId} className="group bg-white rounded-2xl shadow-sm border border-slate-200 [&_summary::-webkit-details-marker]:hidden border-r-4 border-r-indigo-500">
+                        <summary className="cursor-pointer flex justify-between items-center p-4 outline-none">
+                          <div className="flex items-center gap-3">
+                            <span className="text-slate-400 transition-transform group-open:rotate-90">▶</span>
+                            <span className="w-8 h-8 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center"><Wallet className="w-4 h-4" /></span>
+                            <h3 className="font-bold text-lg text-slate-800">{groupNames[groupId as keyof typeof groupNames]}</h3>
+                          </div>
+                        </summary>
+                        
+                        <div className="p-4 pt-0 space-y-3 border-t border-slate-100 mt-2 flex flex-col">
+                          {groupLedgers.map(ledger => {
+                            const subs = (db?.subsidiaries || []).filter(s => s.ledgerId === ledger.id);
+                            
+                            return (
+                              <details key={ledger.id} className="group/ledger bg-slate-50 rounded-xl border border-slate-200 [&_summary::-webkit-details-marker]:hidden">
+                                <summary className="cursor-pointer flex justify-between items-center p-3 outline-none hover:bg-slate-100 transition-colors rounded-xl border-r-4 border-r-blue-500">
+                                  <div className="flex items-center gap-2">
+                                    <span className="text-slate-400 text-sm transition-transform group-open/ledger:rotate-90">▶</span>
+                                    <span className="text-blue-700 font-bold flex items-center gap-1"><BookOpen className="w-4 h-4" /> {ledger.name}</span>
+                                  </div>
+                                  <div className="flex items-center gap-1">
+                                    <button
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleEditLedger(ledger);
+                                        document.getElementById("account-form")?.scrollIntoView({ behavior: "smooth", block: "start" });
+                                      }}
+                                      className="p-1.5 text-blue-500 bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors"
+                                      title="ویرایش کل"
+                                    >
+                                      <Edit className="w-4 h-4" />
+                                    </button>
+                                    <button
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setLedgerToDelete(ledger.id);
+                                      }}
+                                      className="p-1.5 text-red-500 bg-red-50 hover:bg-red-100 rounded-lg transition-colors"
+                                      title="حذف کل"
+                                    >
+                                      <Trash2 className="w-4 h-4" />
+                                    </button>
+                                  </div>
+                                </summary>
+
+                                {subs.length > 0 ? (
+                                  <div className="p-3 pt-0 flex flex-col space-y-2 border-t border-slate-200 mt-2 pl-4 border-r-2 border-indigo-100">
+                                    {subs.map(sub => {
+                                      const tafsilis = (db?.tafsilis || []).filter(t => String(t.subsidiaryId) === String(sub.id));
+                                      
+                                      return (
+                                        <details key={sub.id} className="group/sub bg-white rounded-lg border border-slate-200 shadow-sm [&_summary::-webkit-details-marker]:hidden">
+                                          <summary className="cursor-pointer flex justify-between items-center p-3 outline-none hover:bg-slate-50 transition-colors rounded-lg border-r-4 border-r-emerald-500">
+                                            <div className="flex items-center gap-2">
+                                              {tafsilis.length > 0 ? (
+                                                <span className="text-slate-400 text-xs transition-transform group-open/sub:rotate-90">▶</span>
+                                              ) : (
+                                                <span className="w-3"></span>
+                                              )}
+                                              <span className="text-emerald-700 font-bold flex items-center gap-2 text-sm">
+                                                <FolderOpen className="w-4 h-4" />
+                                                {sub.name}
+                                              </span>
+                                            </div>
+                                            <div className="flex items-center gap-1">
+                                              <button
+                                                onClick={(e) => {
+                                                  e.stopPropagation();
+                                                  handleEditSubAccount(sub);
+                                                  document
+                                                    .getElementById("account-form")
+                                                    ?.scrollIntoView({
+                                                      behavior: "smooth",
+                                                      block: "start",
+                                                    });
+                                                }}
+                                                className="p-1.5 text-blue-500 bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors"
+                                                title="ویرایش معین"
+                                              >
+                                                <Edit className="w-4 h-4" />
+                                              </button>
+                                              <button
+                                                onClick={(e) => {
+                                                  e.stopPropagation();
+                                                  setSubToDelete(sub.id);
+                                                }}
+                                                className="p-1.5 text-red-500 bg-red-50 hover:bg-red-100 rounded-lg transition-colors"
+                                                title="حذف معین"
+                                              >
+                                                <Trash2 className="w-4 h-4" />
+                                              </button>
+                                            </div>
+                                          </summary>
+
+                                          {tafsilis.length > 0 && (
+                                            <div className="p-3 pt-0 flex flex-col space-y-2 border-t border-slate-100 mt-2 pl-4 border-r-2 border-emerald-100 bg-slate-50/50 rounded-b-lg">
+                                              {tafsilis.map(t => (
+                                                <div key={t.id} className="flex justify-between items-center bg-white p-2.5 rounded border border-slate-100 shadow-sm border-r-4 border-r-purple-500">
+                                                  <span className="text-purple-700 font-bold flex items-center gap-2 text-sm">
+                                                    <FileText className="w-4 h-4" />
+                                                    {t.name}
+                                                  </span>
+                                                  <div className="flex items-center gap-1">
+                                                    <button
+                                                      onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        handleEditTafsili(t);
+                                                        document.getElementById("account-form")?.scrollIntoView({ behavior: "smooth", block: "start" });
+                                                      }}
+                                                      className="p-1 text-blue-500 hover:bg-blue-100 rounded transition-colors"
+                                                      title="ویرایش تفصیلی"
+                                                    >
+                                                      <Edit className="w-3.5 h-3.5" />
+                                                    </button>
+                                                    <button
+                                                      onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        setTafsiliToDelete(t.id);
+                                                      }}
+                                                      className="p-1 text-red-500 hover:bg-red-100 rounded transition-colors"
+                                                      title="حذف تفصیلی"
+                                                    >
+                                                      <Trash2 className="w-3.5 h-3.5" />
+                                                    </button>
+                                                  </div>
+                                                </div>
+                                              ))}
+                                            </div>
+                                          )}
+                                        </details>
+                                      );
+                                    })}
+                                  </div>
+                                ) : (
+                                  <div className="p-3 pt-0 border-t border-slate-200 mt-2">
+                                    <p className="text-sm font-medium text-slate-400">
+                                      بدون آیتم
+                                    </p>
+                                  </div>
+                                )}
+                              </details>
+                            );
+                          })}
+                        </div>
+                      </details>
+                    );
+                  })}
+                </div>
+                {db.subsidiaries.length === 0 && (
+                  <div className="flex flex-col items-center justify-center h-full text-slate-400 opacity-60 min-h-[200px]">
+                    <div className="text-4xl mb-2">📂</div>
+                    <p>هنوز حسابی ثبت نشده است</p>
+                  </div>
+                )}
+              </div>

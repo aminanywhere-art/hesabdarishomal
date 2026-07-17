@@ -1,0 +1,60 @@
+@import url('https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;700;900&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Vazirmatn", ui-sans-serif, system-ui, sans-serif;
+}
+
+body {
+  background-color: #F8FAFC;
+  font-family: 'Vazirmatn', sans-serif;
+  margin: 0;
+  height: 100vh;
+  overflow: hidden;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+
+html, body, #root {
+  min-height: 100%;
+  height: auto !important;
+  overflow: auto !important;
+}
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .print\:visible, .print\:visible * {
+    visibility: visible;
+  }
+  .print\:static {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+  }
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+}
+
+/* Fix for DatePicker jumping height */
+.rmdp-wrapper {
+  min-height: 350px !important;
+}
+.rmdp-calendar {
+  min-height: 250px !important;
+}
+
+.rmdp-day-picker {
+  min-height: 220px !important;
+}
